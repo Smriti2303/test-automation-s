@@ -1,16 +1,18 @@
+"""In-process API assertions; no separately running server required."""
 import pytest
-import requests
+from fastapi.testclient import TestClient
+from apiserver import app
 
-testcases = [
-    ("http://localhost:8000/add/2/2", 4, "Test addition of 2 and 2"),
-    ("http://localhost:8000/subtract/2/2", 0, "Test subtraction of 2 from 2"),
-    ("http://localhost:8000/multiply/2/2", 4, "Test multiplication of 2 and 2"),
-    ("http://localhost:8000/add/-1/1", 0, "Test addition of -1 and 1"),
-    ("http://localhost:8000/multiply/0/5", 0, "Test multiplication by zero"),
-]
+client = TestClient(app)
 
-@pytest.mark.parametrize("url, expected, description", testcases)
-def test_api(url, expected, description):
-    response = requests.get(url)
-    result = response.json()["result"]
-    assert result == expected, f"{description}. Expected {expected}, got {result}"
+@pytest.mark.parametrize("path,expected", [
+    ("/add/2/2", 4), ("/subtract/2/2", 0), ("/multiply/2/2", 4),
+    ("/add/-1/1", 0), ("/multiply/0/5", 0),
+])
+def test_api(path, expected):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.json()["result"] == expected
+
+def test_invalid_parameter():
+    assert client.get("/add/a/2").status_code == 422
